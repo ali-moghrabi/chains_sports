@@ -23,7 +23,12 @@ const nextConfig: NextConfig = {
           },
         ],
       }),
-  images: { unoptimized: preview, qualities: [75, 85] },
+  images: {
+    unoptimized: preview,
+    qualities: [75, 85],
+    // Product photos, which the backend keeps in Vercel Blob.
+    remotePatterns: [{ protocol: "https", hostname: "*.public.blob.vercel-storage.com", pathname: "/products/**" }],
+  },
 };
 
 export default nextConfig;

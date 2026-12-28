@@ -40,7 +40,7 @@ export const toDraft = (product?: Product): Draft => ({
   description: product?.description ?? "",
   price: dollars(product?.price ?? null),
   soldAs: product?.soldAs ?? "piece",
-  photos: product?.photos.map((name) => ({ key: name, name })) ?? [],
+  photos: product?.photos.map((url) => ({ key: url, url })) ?? [],
   colors: product?.colors ?? [],
   sizes: product?.sizes ?? [],
   cells: Object.fromEntries(

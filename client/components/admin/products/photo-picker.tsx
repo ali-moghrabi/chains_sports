@@ -3,12 +3,11 @@
 import clsx from "clsx";
 import { ChevronLeft, ChevronRight, ImagePlus, X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
-import { photoUrl } from "@/lib/products-api";
 import { useToast } from "../toast";
 import { MAX_PHOTOS } from "./options";
 
-/** `name` is set once the photo is on the backend. A newly chosen one has its `file` and a `preview` until then. */
-export type Photo = { key: string; name?: string; file?: File; preview?: string };
+/** `url` is set once the photo is stored. A newly chosen one has its `file` and a `preview` until then. */
+export type Photo = { key: string; url?: string; file?: File; preview?: string };
 
 const TYPES = ["image/jpeg", "image/png", "image/webp", "image/avif"];
 const TOOL = "grid size-11 place-items-center bg-night/85 text-chalk transition-colors hover:bg-night hover:text-brand focus-visible:outline-offset-[-3px] disabled:invisible";
@@ -66,7 +65,7 @@ export function PhotoPicker({ photos, onChange }: { photos: Photo[]; onChange: (
             {/* A plain <img>: a preview only exists in this browser, so Next.js can't resize it. */}
             {/* eslint-disable-next-line @next/next/no-img-element */}
             <img
-              src={photo.preview ?? (photo.name && photoUrl(photo.name))}
+              src={photo.preview ?? photo.url}
               alt={`Photo ${index + 1}`}
               className="absolute inset-0 size-full object-cover"
             />

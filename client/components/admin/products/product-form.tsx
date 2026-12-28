@@ -44,11 +44,11 @@ export function ProductForm({ product, categories }: { product?: Product; catego
     return () => window.removeEventListener("beforeunload", warn);
   }, [changed]);
 
-  /** Sends the new photos and gives back all names. Those that arrive are remembered, so trying again is quick. */
+  /** Sends the new photos and gives back all addresses. Those that arrive are remembered, so trying again is quick. */
   const uploadPhotos = async (photos: Photo[]): Promise<string[]> => {
     const sent = await Promise.allSettled(
       photos.map(async (photo) => {
-        if (photo.name) return photo.name;
+        if (photo.url) return photo.url;
         return productsApi.uploadPhoto(await shrinkPhoto(photo.file!));
       }),
     );
@@ -56,7 +56,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       ...current,
       photos: current.photos.map((photo) => {
         const result = sent[photos.findIndex((other) => other.key === photo.key)];
-        return result?.status === "fulfilled" ? { ...photo, name: result.value } : photo;
+        return result?.status === "fulfilled" ? { ...photo, url: result.value } : photo;
       }),
     }));
     const failure = sent.find((result) => result.status === "rejected");
@@ -81,7 +81,7 @@ export function ProductForm({ product, categories }: { product?: Product; catego
       return;
     }
     try {
-      setBusy(draft.photos.some((photo) => !photo.name) ? "Uploading…" : "Saving…");
+      setBusy(draft.photos.some((photo) => !photo.url) ? "Uploading…" : "Saving…");
       const input = { ...result.input, photos: await uploadPhotos(draft.photos) };
       setBusy("Saving…");
       const saved = await (product ? productsApi.update(product.id, input) : productsApi.create(input));

@@ -6,7 +6,7 @@ import Image from "next/image";
 import Link from "next/link";
 import { memo } from "react";
 import { formatUsd } from "@/lib/money";
-import { photoUrl, type ProductRow } from "@/lib/products-api";
+import type { ProductRow } from "@/lib/products-api";
 import { Checkbox } from "../fields";
 
 type Props = {
@@ -59,7 +59,7 @@ const Row = memo(function Row({
       </label>
 
       <span className="relative my-3 grid size-14 shrink-0 place-items-center overflow-hidden bg-night text-dust">
-        {photo ? <Image src={photoUrl(photo)} alt="" fill sizes="56px" className="object-cover" /> : <ImageOff size={20} aria-hidden />}
+        {photo ? <Image src={photo} alt="" fill sizes="56px" className="object-cover" /> : <ImageOff size={20} aria-hidden />}
       </span>
 
       <div className="min-w-0 flex-1 py-3 md:grid md:grid-cols-[minmax(0,1fr)_minmax(0,9rem)_8.5rem_7rem] md:items-center md:gap-5">

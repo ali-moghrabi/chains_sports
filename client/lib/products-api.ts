@@ -14,7 +14,7 @@ export type ProductInput = {
   description: string;
   price: number;
   soldAs: string;
-  /** File names. The first one is the main photo. */
+  /** Addresses in Vercel Blob. The first one is the main photo. */
   photos: string[];
   colors: ProductColor[];
   sizes: string[];
@@ -59,8 +59,6 @@ export const MAX_DELETE = 200;
 
 const PATH = "/admin/products";
 
-export const photoUrl = (name: string) => `/api/photos/${name}`;
-
 /** Leaves out what isn't used, so the same search always gives the same address. */
 export function productParams({ search, category, page }: ProductQuery): string {
   const params = new URLSearchParams();
@@ -76,10 +74,10 @@ export const productsApi = {
   update: async (id: string, input: ProductInput) =>
     (await api.put<{ product: Product }>(`${PATH}/${id}`, input)).data.product,
   remove: async (ids: string[]) => (await api.post<{ deleted: number }>(`${PATH}/delete`, { ids })).data.deleted,
-  /** Returns the photo's file name. */
+  /** Returns the photo's address. */
   uploadPhoto: async (photo: Blob) => {
     const form = new FormData();
     form.append("photo", photo, "photo");
-    return (await api.post<{ name: string }>("/admin/photos", form, { timeout: 90_000 })).data.name;
+    return (await api.post<{ url: string }>("/admin/photos", form, { timeout: 90_000 })).data.url;
   },
 };
