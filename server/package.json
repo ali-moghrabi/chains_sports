@@ -1,0 +1,52 @@
+{
+  "name": "@chains/api",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start:dev": "nest start --watch",
+    "build": "nest build",
+    "start:prod": "node dist/main.js",
+    "make-admin": "node --env-file=.env scripts/admin.mjs make",
+    "reset-admin": "node --env-file=.env scripts/admin.mjs reset",
+    "remove-admin": "node --env-file=.env scripts/admin.mjs remove",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run"
+  },
+  "dependencies": {
+    "@nestjs/common": "^12.7.6",
+    "@nestjs/config": "^12.1.2",
+    "@nestjs/core": "^12.7.6",
+    "@nestjs/jwt": "^12.0.6",
+    "@nestjs/mongoose": "^12.0.3",
+    "@nestjs/platform-express": "^12.7.6",
+    "@nestjs/throttler": "^6.8.0",
+    "@node-rs/argon2": "^2.2.2",
+    "class-transformer": "^0.5.1",
+    "class-validator": "^0.15.1",
+    "compression": "^1.8.2",
+    "cookie-parser": "^1.4.7",
+    "helmet": "^9.0.0",
+    "mongoose": "^9.13.7",
+    "otplib": "^13.6.0",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.2",
+    "sharp": "^0.35.6"
+  },
+  "devDependencies": {
+    "@nestjs/cli": "^12.1.0",
+    "@nestjs/testing": "^12.7.6",
+    "@types/compression": "^1.8.1",
+    "@types/cookie-parser": "^1.4.10",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@types/supertest": "^7.0.0",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "vite": "^8.0.0",
+    "vitest": "^5.1.2"
+  },
+  "engines": {
+    "node": ">=22.12"
+  }
+}
