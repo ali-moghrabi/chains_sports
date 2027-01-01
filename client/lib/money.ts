@@ -10,3 +10,7 @@ export function toCents(text: string): number | null {
   const cents = Number(match[1]) * 100 + Number((match[2] ?? "").padEnd(2, "0"));
   return cents > 0 ? cents : null;
 }
+
+/** 2550 at 89,500 pounds a dollar becomes "LBP 2,282,000". Rounded to thousands, since nobody pays with less. */
+export const formatLbp = (cents: number, rate: number) =>
+  `LBP ${(cents && Math.max(1000, Math.round((cents * rate) / 100_000) * 1000)).toLocaleString("en-US")}`;

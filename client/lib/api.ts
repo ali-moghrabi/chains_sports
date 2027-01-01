@@ -5,6 +5,8 @@ export class ApiError extends Error {
   constructor(
     message: string,
     readonly status: number,
+    /** The backend's whole answer, for the few places that need more than the message. */
+    readonly data?: unknown,
   ) {
     super(message);
   }
@@ -31,5 +33,6 @@ api.interceptors.response.use(undefined, (error: unknown) => {
   throw new ApiError(
     typeof message === "string" ? message : "Something went wrong. Please try again.",
     response.status,
+    response.data,
   );
 });

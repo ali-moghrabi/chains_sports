@@ -10,9 +10,9 @@ import { InjectModel } from '@nestjs/mongoose';
 import { mongo, type Model, type QueryFilter, type Types } from 'mongoose';
 import { toSlug, toWords } from '../../common/words.js';
 import { Category } from '../categories/schemas/category.schema.js';
-import { PhotosService } from '../photos/photos.service.js';
+import { onlyStored, PhotosService } from '../photos/photos.service.js';
 import type { ListProductsDto, SaveProductDto } from './dto/product.dto.js';
-import { Product, type ProductVariant } from './schemas/product.schema.js';
+import { priceRange, Product, type ProductColor, type ProductVariant } from './schemas/product.schema.js';
 
 const PAGE_SIZE = 24;
 /** More words than anyone types to find a product. The rest are ignored. */
@@ -26,7 +26,7 @@ export type AdminProduct = Omit<Product, 'category' | 'searchWords' | 'code'> & 
   code: string | null;
 };
 
-/** What one row of the dashboard list shows. */
+/** What one card of the dashboard list shows. */
 export type ProductRow = {
   id: string;
   name: string;
@@ -38,30 +38,30 @@ export type ProductRow = {
   priceTo: number;
   /** All variants together. null when at least one isn't counted. */
   stock: number | null;
+  sizes: string[];
+  colors: ProductColor[];
   visible: boolean;
   featured: boolean;
 };
 
 export type ProductPage = { products: ProductRow[]; total: number; page: number; pages: number };
 
-const toRow = ({ _id, name, code, category, photos, price, variants, visible, featured }: Stored): ProductRow => {
-  const prices = variants.map((variant) => variant.price ?? price);
-  return {
-    id: _id.toString(),
-    name,
-    code: code ?? null,
-    category: category.toString(),
-    photo: photos[0] ?? null,
-    priceFrom: Math.min(...prices),
-    priceTo: Math.max(...prices),
-    stock: variants.reduce<number | null>(
-      (sum, { stock }) => (sum === null || stock === null ? null : sum + stock),
-      0,
-    ),
-    visible,
-    featured,
-  };
-};
+const toRow = ({ _id, name, code, category, photos, price, sizes, colors, variants, visible, featured }: Stored): ProductRow => ({
+  id: _id.toString(),
+  name,
+  code: code ?? null,
+  category: category.toString(),
+  photo: onlyStored(photos)[0] ?? null,
+  ...priceRange(price, variants),
+  stock: variants.reduce<number | null>(
+    (sum, { stock }) => (sum === null || stock === null ? null : sum + stock),
+    0,
+  ),
+  sizes,
+  colors,
+  visible,
+  featured,
+});
 
 /** Puts the variants in order, and refuses a list that doesn't match the sizes and colors. */
 const orderVariants = ({ sizes, colors, variants }: SaveProductDto): ProductVariant[] => {
@@ -102,7 +102,7 @@ export class ProductsService implements OnModuleInit {
     const read = (wanted: number) =>
       this.products
         .find(filter)
-        .select('name code category photos price variants visible featured')
+        .select('name code category photos price sizes colors variants visible featured')
         .sort({ createdAt: -1, _id: -1 })
         .skip((wanted - 1) * PAGE_SIZE)
         .limit(PAGE_SIZE)
@@ -185,7 +185,6 @@ export class ProductsService implements OnModuleInit {
     if (!(await this.categories.exists({ _id: dto.category }))) {
       throw new BadRequestException('That category no longer exists. Choose another one.');
     }
-    if (!(await this.photos.exist(dto.photos))) throw new BadRequestException('A photo is missing. Add it again.');
     return {
       ...dto,
       // Named even when empty, so that clearing a field in the form also clears it here.
@@ -226,10 +225,10 @@ export class ProductsService implements OnModuleInit {
   }
 
   private toAdmin(product: Stored): AdminProduct {
-    const { _id, searchWords: _, category, code, ...rest } = product;
+    const { _id, searchWords: _, category, code, photos, ...rest } = product;
     // Mongoose also keeps its own version number, which nobody needs.
     delete (rest as { __v?: number }).__v;
-    return { id: _id.toString(), category: category.toString(), code: code ?? null, ...rest };
+    return { id: _id.toString(), category: category.toString(), code: code ?? null, photos: onlyStored(photos), ...rest };
   }
 
   private gone() {

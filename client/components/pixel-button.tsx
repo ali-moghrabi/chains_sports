@@ -1,6 +1,7 @@
 "use client";
 
 import clsx from "clsx";
+import Link from "next/link";
 import { useEffect, useRef } from "react";
 
 const CELL = 9;
@@ -8,26 +9,25 @@ const SHADES = ["#f5b800", "#ffc61f", "#e6ab00", "#ffd34f", "#d99f00"];
 
 type Cell = { delay: number; shade: number; next: number };
 
-type Variant = "outline" | "solid";
+type Variant = "outline" | "solid" | "light";
 
 type PixelButtonProps = {
+  /** outline sits on photos and dark areas, solid on light ones. light is for a second button next to a solid one. */
   variant?: Variant;
-} & (
-  | ({ href: string } & React.ComponentProps<"a">)
-  | ({ href?: undefined } & React.ComponentProps<"button">)
-);
+} & (({ href: string; prefetch?: false } & React.ComponentProps<"a">) | ({ href?: undefined } & React.ComponentProps<"button">));
 
 const VARIANTS: Record<Variant, string> = {
-  outline: "border-white",
-  solid: "border-ink bg-ink focus-visible:outline-ink",
+  outline: "border-white text-white",
+  solid: "border-ink bg-ink text-white focus-visible:outline-ink",
+  light: "border-ink bg-white text-ink focus-visible:outline-ink",
 };
 
-export function PixelButton({
-  variant = "outline",
-  className,
-  children,
-  ...props
-}: PixelButtonProps) {
+/**
+ * The store's button: a link when it has an `href`, otherwise a real button.
+ * On hover or keyboard focus, small yellow squares fill it in random order,
+ * then keep shifting shade while the pointer stays on it.
+ */
+export function PixelButton({ variant = "outline", className, children, ...props }: PixelButtonProps) {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
 
@@ -72,12 +72,7 @@ export function PixelButton({
         }
         visible++;
         ctx.fillStyle = SHADES[cell.shade];
-        ctx.fillRect(
-          (i % cols) * CELL,
-          Math.floor(i / cols) * CELL,
-          CELL,
-          CELL,
-        );
+        ctx.fillRect((i % cols) * CELL, Math.floor(i / cols) * CELL, CELL, CELL);
       });
       frame = leaving && !visible ? 0 : requestAnimationFrame(draw);
     };
@@ -93,8 +88,7 @@ export function PixelButton({
       frame = requestAnimationFrame(draw);
     };
     const leave = () => {
-      if (frame && !leaving && !el.matches(":hover, :focus-visible"))
-        leaving = performance.now();
+      if (frame && !leaving && !el.matches(":hover, :focus-visible")) leaving = performance.now();
     };
     const focus = () => el.matches(":focus-visible") && enter();
 
@@ -114,7 +108,7 @@ export function PixelButton({
   const shared = {
     className: clsx(
       "relative isolate inline-flex h-12 items-center justify-center overflow-hidden border px-8",
-      "text-[15px] font-semibold text-white transition-colors duration-200",
+      "text-[15px] font-semibold transition-colors duration-200",
       "hover:border-brand hover:text-ink focus-visible:border-brand focus-visible:text-ink active:border-brand",
       "motion-reduce:hover:bg-brand motion-reduce:focus-visible:bg-brand",
       VARIANTS[variant],
@@ -122,31 +116,19 @@ export function PixelButton({
     ),
     children: (
       <>
-        <canvas
-          ref={canvas}
-          aria-hidden
-          className="absolute inset-0 -z-10 size-full"
-        />
+        <canvas ref={canvas} aria-hidden className="absolute inset-0 -z-10 size-full" />
         {children}
       </>
     ),
   };
 
-  if (props.href !== undefined) {
-    return (
-      <a
-        {...props}
-        {...shared}
-        ref={root as React.RefObject<HTMLAnchorElement | null>}
-      />
-    );
+  // A page of our own store opens without reloading the site.
+  if (props.href?.startsWith("/")) {
+    return <Link {...props} {...shared} ref={root as React.RefObject<HTMLAnchorElement | null>} />;
   }
-  return (
-    <button
-      type="button"
-      {...props}
-      {...shared}
-      ref={root as React.RefObject<HTMLButtonElement | null>}
-    />
-  );
+  if (props.href !== undefined) {
+    const { prefetch: _, ...link } = props;
+    return <a {...link} {...shared} ref={root as React.RefObject<HTMLAnchorElement | null>} />;
+  }
+  return <button type="button" {...props} {...shared} ref={root as React.RefObject<HTMLButtonElement | null>} />;
 }

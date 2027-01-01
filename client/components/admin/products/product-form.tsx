@@ -8,7 +8,7 @@ import { errorText } from "@/lib/api";
 import type { Category } from "@/lib/categories-api";
 import { type Product, productsApi } from "@/lib/products-api";
 import { shrinkPhoto } from "@/lib/shrink-photo";
-import { Chips, FIELD, HINT, LABEL, LINE_BUTTON, Switch, YELLOW_BUTTON } from "../fields";
+import { Card, Chips, FIELD, HINT, LABEL, LINE_BUTTON, Problem, Switch, YELLOW_BUTTON } from "../fields";
 import { Select } from "../select";
 import { useToast } from "../toast";
 import { CategoryOptions } from "./category-options";
@@ -311,23 +311,5 @@ export function ProductForm({ product, categories }: { product?: Product; catego
         Cancel
       </button>
     </form>
-  );
-}
-
-function Card({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="border border-night-line bg-night-side p-5 md:p-6">
-      <h2 className="text-lg font-bold">{title}</h2>
-      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6">{children}</div>
-    </section>
-  );
-}
-
-function Problem({ id, errors }: { id: string; errors: Errors }) {
-  if (!errors[id]) return null;
-  return (
-    <p id={`${id}-error`} className="mt-2 text-[15px] font-medium text-flare">
-      {errors[id]}
-    </p>
   );
 }

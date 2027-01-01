@@ -11,7 +11,7 @@ const archivo = Archivo({
 
 export const metadata: Metadata = {
   title: { default: "Chains Sports", template: "%s | Chains Sports" },
-  description: "Gymnastics gear, delivered across Lebanon. Pay cash on delivery.",
+  description: "Gymnastics gear, delivered to all of Lebanon. Pay cash on delivery.",
 };
 
 export const viewport: Viewport = { themeColor: "#0b0b0b" };

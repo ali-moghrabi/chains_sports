@@ -6,9 +6,14 @@ import { join } from "node:path";
 
 const root = "out";
 
-// The admin dashboard needs the server, so it steps aside while the static copy is built.
+// The dashboard, the product, checkout and order pages and the cart's price check need the server, so they step aside while the static copy is built.
 const aside = [
   ["app/(admin)", "app/_admin"],
+  ["app/(root)/shop", "app/(root)/_shop"],
+  ["app/(root)/product", "app/(root)/_product"],
+  ["app/(root)/checkout", "app/(root)/_checkout"],
+  ["app/(root)/orders", "app/(root)/_orders"],
+  ["app/api", "app/_api"],
   ["proxy.ts", "_proxy.ts"],
 ];
 for (const [from, to] of aside) await rename(from, to);

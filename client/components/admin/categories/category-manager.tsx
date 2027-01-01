@@ -1,11 +1,14 @@
 "use client";
 
+import clsx from "clsx";
 import { Plus } from "lucide-react";
 import { MotionConfig } from "motion/react";
 import { useState } from "react";
 import { errorText } from "@/lib/api";
 import { categoriesApi, type Category } from "@/lib/categories-api";
 import { Panel } from "../../panel";
+import { useSkeleton } from "../../use-skeleton";
+import { CategoryListSkeleton } from "../skeletons";
 import { useToast } from "../toast";
 import { CategoryForm } from "./category-form";
 import { CategoryList } from "./category-list";
@@ -16,6 +19,8 @@ export type Draft = { category?: Category; parent: string | null };
 
 export function CategoryManager({ initial }: { initial: Category[] }) {
   const [categories, setCategories] = useState(initial);
+  const [fetching, setFetching] = useState(false);
+  const loading = useSkeleton(fetching);
   const toast = useToast();
   // Read out by screen readers only. The rest of us see the row move.
   const [moved, setMoved] = useState("");
@@ -32,10 +37,13 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
   /** Shows what the database holds now, which may include another admin's changes. */
   const refresh = async (title: string, name = "") => {
     toast.success(title, name);
+    setFetching(true);
     try {
       setCategories(await categoriesApi.list());
     } catch {
       toast.error("This list is out of date", "Reload the page to see the latest categories.");
+    } finally {
+      setFetching(false);
     }
   };
 
@@ -69,12 +77,25 @@ export function CategoryManager({ initial }: { initial: Category[] }) {
         </p>
 
         {categories.length ? (
-          <CategoryList
-            categories={categories}
-            onReorder={reorder}
-            onEdit={edit}
-            onDelete={(category) => setRemoval(({ key }) => ({ open: true, key: key + 1, category }))}
-          />
+          <div className="relative">
+            {/* Stays in place under the skeleton, so the page keeps its height and the pressed button its focus. */}
+            <div className={clsx(loading && "pointer-events-none opacity-0")}>
+              <CategoryList
+                categories={categories}
+                onReorder={reorder}
+                onEdit={edit}
+                onDelete={(category) => setRemoval(({ key }) => ({ open: true, key: key + 1, category }))}
+              />
+            </div>
+            {loading && (
+              <CategoryListSkeleton
+                className="absolute inset-0"
+                subs={categories
+                  .filter(({ parent }) => !parent)
+                  .map((main) => categories.filter(({ parent }) => parent === main.id).length)}
+              />
+            )}
+          </div>
         ) : (
           <div className="border border-dashed border-night-line px-6 py-16 text-center">
             <p className="text-lg font-semibold">No categories yet</p>

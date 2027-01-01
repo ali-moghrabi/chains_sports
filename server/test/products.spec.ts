@@ -3,6 +3,8 @@ import type { NestExpressApplication } from '@nestjs/platform-express';
 import { Test } from '@nestjs/testing';
 import type { Model } from 'mongoose';
 import { randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
+import type { AddressInfo } from 'node:net';
 import sharp from 'sharp';
 import request from 'supertest';
 import { AppModule } from '../src/app.module.js';
@@ -10,9 +12,9 @@ import { configureApp } from '../src/configure-app.js';
 import { AdminService } from '../src/features/admin/admin.service.js';
 import { AuthService } from '../src/features/auth/auth.service.js';
 import { Category } from '../src/features/categories/schemas/category.schema.js';
-import { PhotosService } from '../src/features/photos/photos.service.js';
 import type { AdminProduct, ProductPage } from '../src/features/products/products.service.js';
 import { Product } from '../src/features/products/schemas/product.schema.js';
+import type { StorePage } from '../src/features/products/store-products.service.js';
 
 // Runs against the database in .env. Everything it makes has this word in its name and is deleted.
 const TAG = `t${randomUUID().slice(0, 8)}`;
@@ -21,6 +23,25 @@ let app: NestExpressApplication;
 let categories: Model<Category>;
 let products: Model<Product>;
 let category: string;
+
+/** Stands in for Vercel Blob: the photos it holds, by address. */
+const stored = new Map<string, { photo: Buffer; headers: NodeJS.Dict<string | string[]> }>();
+let blobDown = false;
+const blob = createServer(async (req, res) => {
+  const body = Buffer.concat(await req.toArray());
+  const answer = (status: number, data: unknown) => res.writeHead(status).end(JSON.stringify(data));
+  if (blobDown || req.headers.authorization !== 'Bearer vercel_blob_rw_teststore_secret') {
+    return answer(403, { error: { code: 'forbidden' } });
+  }
+  if (req.method === 'PUT') {
+    const pathname = new URL(req.url!, 'http://blob').searchParams.get('pathname');
+    const url = `https://teststore.public.blob.vercel-storage.com/${pathname}`;
+    stored.set(url, { photo: body, headers: req.headers });
+    return answer(200, { url, pathname });
+  }
+  for (const url of JSON.parse(body.toString()).urls) stored.delete(url);
+  answer(200, {});
+});
 
 const http = () => request(app.getHttpServer());
 const body = (name: string, more: object = {}) => ({
@@ -57,10 +78,12 @@ const addCategory = async (name: string, parent: string | null = null) =>
     .category.id as string;
 const upload = async () => {
   const photo = await sharp({ create: { width: 2400, height: 1200, channels: 3, background: '#f5b800' } }).jpeg().toBuffer();
-  return (await http().post('/api/admin/photos').attach('photo', photo, 'photo.jpg').expect(201)).body.name as string;
+  return (await http().post('/api/admin/photos').attach('photo', photo, 'photo.jpg').expect(201)).body.url as string;
 };
 
 beforeAll(async () => {
+  await new Promise<void>((ready) => blob.listen(0, '127.0.0.1', ready));
+  process.env.VERCEL_BLOB_API_URL = `http://127.0.0.1:${(blob.address() as AddressInfo).port}`;
   const module = await Test.createTestingModule({ imports: [AppModule] }).compile();
   app = module.createNestApplication<NestExpressApplication>();
   configureApp(app);
@@ -77,13 +100,16 @@ beforeEach(async () => {
 });
 afterEach(async () => {
   vi.restoreAllMocks();
+  stored.clear();
+  blobDown = false;
   const mine = { name: { $regex: `^${TAG}` } };
-  const photos = (await products.find(mine).lean()).flatMap((product) => product.photos);
-  await app.get(PhotosService).remove(photos);
   await products.deleteMany(mine);
   await categories.deleteMany(mine);
 });
-afterAll(() => app?.close());
+afterAll(async () => {
+  await app?.close();
+  blob.close();
+});
 
 it('keeps guests out of every product and photo route', async () => {
   const { id } = await add('Grips');
@@ -136,7 +162,7 @@ describe('saving', () => {
       ],
     });
     expect(product).not.toHaveProperty('searchWords');
-    expect((await find('leotard')).products[0]).toMatchObject({ priceFrom: 2500, priceTo: 3000, stock: 7 });
+    expect((await find('leotard')).products[0]).toMatchObject({ priceFrom: 2500, priceTo: 3000, stock: 7, sizes: ['S', 'M'], colors: [{ name: 'Black' }] });
   });
 
   it('clears fields that were emptied', async () => {
@@ -157,7 +183,7 @@ describe('saving', () => {
     ['price', 12.5],
     ['category', '0123456789abcdef01234567'],
     ['photos', ['../../.env']],
-    ['photos', [`${randomUUID()}.webp`]],
+    ['photos', [`https://example.com/products/${randomUUID()}.webp`]],
     ['apparatus', ['sofa']],
     ['variants', [{ stock: -1 }]],
     ['role', 'admin'],
@@ -232,23 +258,113 @@ describe('deleting', () => {
 });
 
 describe('photos', () => {
-  it('are made smaller, shown to everyone, and deleted when no longer used', async () => {
+  it('are made smaller, kept in Vercel Blob, and deleted when no longer used', async () => {
     const [first, second] = [await upload(), await upload()];
-    const { id } = await add('Bag', { photos: [first, second] });
-    const shown = await http().get(`/api/photos/${first}`).expect(200).expect('Content-Type', 'image/webp');
-    expect(await sharp(shown.body).metadata()).toMatchObject({ width: 1600, height: 800, format: 'webp' });
+    expect([...stored.keys()]).toEqual([first, second]);
+    const { photo, headers } = stored.get(first)!;
+    expect(await sharp(photo).metadata()).toMatchObject({ width: 1600, height: 800, format: 'webp' });
+    expect(headers).toMatchObject({ 'x-content-type': 'image/webp', 'x-vercel-blob-access': 'public' });
 
+    const { id } = await add('Bag', { photos: [first, second] });
+    expect((await find('bag')).products[0].photo).toBe(first);
     await put(id, body('Bag', { photos: [second] })).expect(200);
-    await http().get(`/api/photos/${first}`).expect(404);
-    await http().get(`/api/photos/${second}`).expect(200);
+    expect([...stored.keys()]).toEqual([second]);
     await http().post('/api/admin/products/delete').send({ ids: [id] }).expect(200);
-    await http().get(`/api/photos/${second}`).expect(404);
+    expect(stored.size).toBe(0);
   });
 
   it('refuses files that are not photos', async () => {
     const send = (text: string, name: string) => http().post('/api/admin/photos').attach('photo', Buffer.from(text), name);
     await send('hello', 'fake.jpg').expect(400);
     await send('<svg xmlns="http://www.w3.org/2000/svg" width="9" height="9"/>', 'drawing.svg').expect(400);
-    await http().get('/api/photos/..%2f.env').expect(404);
+    expect(stored.size).toBe(0);
+  });
+
+  it('explains when the storage fails, and still deletes the product', async () => {
+    const url = await upload();
+    const { id } = await add('Bag', { photos: [url] });
+    blobDown = true;
+    const photo = await sharp({ create: { width: 9, height: 9, channels: 3, background: 'red' } }).png().toBuffer();
+    const answer = await http().post('/api/admin/photos').attach('photo', photo, 'photo.png').expect(424);
+    expect(answer.body.message).toMatch(/photo storage/);
+    await http().post('/api/admin/products/delete').send({ ids: [id] }).expect(200);
+    expect(await names('bag')).toEqual([]);
+  });
+
+  it('leaves out photos that were files on the server before', async () => {
+    const { id } = await add('Bag');
+    await products.updateOne({ _id: id }, { photos: [`${randomUUID()}.webp`] });
+    expect((await find('bag')).products[0].photo).toBeNull();
+    expect((await http().get(`/api/admin/products/${id}`)).body.product.photos).toEqual([]);
+  });
+});
+
+describe('the store', () => {
+  const shelf = async (slug: string, page = 1) =>
+    (await http().get('/api/products').query({ category: slug, page }).expect(200)).body as StorePage;
+  const cards = async (slug: string) => (await shelf(slug)).products.map((product) => product.name.replace(`${TAG} `, ''));
+  const page = async (slug: string) => (await http().get(`/api/products/${slug}`).expect(200)).body;
+  const everything = `${TAG}-everything`;
+
+  it('is open to guests and shows only visible products', async () => {
+    await add('Shown');
+    const hidden = await add('Hidden', { visible: false });
+    vi.restoreAllMocks();
+    expect(await cards(everything)).toEqual(['Shown']);
+    expect((await page(`${TAG}-shown`)).product.name).toBe(`${TAG} Shown`);
+    await http().get(`/api/products/${hidden.slug}`).expect(404);
+    await http().get(`/api/products/${TAG}-nothing`).expect(404);
+    await http().get('/api/products').query({ category: `${TAG}-nothing` }).expect(404);
+  });
+
+  it('hides products whose category, or its main category, is hidden', async () => {
+    const girls = await addCategory('Girls');
+    const { slug } = await add('Aurora', { category: await addCategory('Leotards', girls) });
+    expect(await cards(`${TAG}-girls`)).toEqual(['Aurora']);
+    expect((await page(slug)).product.category).toMatchObject({ slug: `${TAG}-leotards`, parent: { slug: `${TAG}-girls` } });
+    await categories.updateOne({ _id: girls }, { visible: false });
+    await http().get(`/api/products/${slug}`).expect(404);
+    await http().get('/api/products').query({ category: `${TAG}-leotards` }).expect(404);
+  });
+
+  it('gives each variant its price, and never the exact stock above 10', async () => {
+    const { slug } = await add('Grips', {
+      sizes: ['0', '1', '2', '3'],
+      variants: [{ size: '0', stock: 0 }, { size: '1', stock: 3, price: 3000 }, { size: '2', stock: 480 }, { size: '3' }],
+      code: `STORE-${TAG}`,
+    });
+    const answer = await page(slug);
+    expect(answer.product.variants).toEqual([
+      { size: '0', color: null, price: 2500, available: 0 },
+      { size: '1', color: null, price: 3000, available: 3 },
+      { size: '2', color: null, price: 2500, available: 10 },
+      { size: '3', color: null, price: 2500, available: 10 },
+    ]);
+    expect(JSON.stringify(answer)).not.toMatch(/480|searchWords|"visible"|"id"/);
+    expect((await shelf(everything)).products[0]).toMatchObject({ priceFrom: 2500, priceTo: 3000, soldOut: false, isNew: true });
+  });
+
+  it('marks a product as sold out only when nothing of it is left', async () => {
+    await add('Gone', { variants: [{ stock: 0 }] });
+    expect((await shelf(everything)).products[0].soldOut).toBe(true);
+  });
+
+  it('suggests the same category first, then the ones beside it, and never the product itself', async () => {
+    const girls = await addCategory('Girls');
+    const leotards = await addCategory('Leotards', girls);
+    const shorts = await addCategory('Shorts', girls);
+    await add('Elsewhere');
+    await add('Aurora', { category: leotards });
+    await add('Nova', { category: leotards });
+    await add('Sprint', { category: shorts });
+    const { related } = await page(`${TAG}-aurora`);
+    expect(related.map(({ name }: { name: string }) => name)).toEqual([`${TAG} Nova`, `${TAG} Sprint`]);
+  });
+
+  it('gives pages', async () => {
+    for (let n = 1; n <= 25; n++) await add(`Item ${n}`);
+    expect(await shelf(everything)).toMatchObject({ total: 25, pages: 2 });
+    expect((await shelf(everything, 2)).products.map(({ name }) => name)).toEqual([`${TAG} Item 1`]);
+    expect((await shelf(everything, 3)).products).toEqual([]);
   });
 });

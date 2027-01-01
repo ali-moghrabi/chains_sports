@@ -2,8 +2,25 @@ import { Body, Controller, Get, Header, HttpCode, Param, Post, Put, Query } from
 import { ParseObjectIdPipe } from '@nestjs/mongoose';
 import { CurrentUser } from '../auth/auth.guard.js';
 import type { AuthUser } from '../auth/auth.service.js';
-import { DeleteProductsDto, ListProductsDto, SaveProductDto } from './dto/product.dto.js';
+import { DeleteProductsDto, ListProductsDto, ListStoreProductsDto, SaveProductDto } from './dto/product.dto.js';
 import { ProductsService } from './products.service.js';
+import { StoreProductsService } from './store-products.service.js';
+
+/** For the store. Open to everyone, and only gives what shoppers may see. */
+@Controller('products')
+export class ProductsController {
+  constructor(private readonly products: StoreProductsService) {}
+
+  @Get()
+  list(@Query() query: ListStoreProductsDto) {
+    return this.products.list(query);
+  }
+
+  @Get(':slug')
+  get(@Param('slug') slug: string) {
+    return this.products.get(slug);
+  }
+}
 
 /** For the dashboard. AdminGuard protects it because the path starts with "admin". */
 @Controller('admin/products')

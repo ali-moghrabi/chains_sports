@@ -74,7 +74,7 @@ export class Product {
   @Prop({ type: String, enum: SOLD_AS, default: 'piece' })
   soldAs: (typeof SOLD_AS)[number];
 
-  /** File names given by PhotosService. The first one is the main photo. */
+  /** Addresses given by PhotosService. The first one is the main photo. */
   @Prop({ type: [String], default: [] })
   photos: string[];
 
@@ -137,6 +137,12 @@ export class Product {
   @Prop({ type: [String], default: [], select: false })
   searchWords: string[];
 }
+
+/** The cheapest and the most expensive variant, in US cents. */
+export const priceRange = (price: number, variants: ProductVariant[]) => {
+  const prices = variants.map((variant) => variant.price ?? price);
+  return { priceFrom: Math.min(...prices), priceTo: Math.max(...prices) };
+};
 
 export type ProductDocument = HydratedDocument<Product>;
 export const ProductSchema = SchemaFactory.createForClass(Product);

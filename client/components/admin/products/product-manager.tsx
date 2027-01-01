@@ -7,8 +7,11 @@ import { useCallback, useMemo, useRef, useState } from "react";
 import type { Category } from "@/lib/categories-api";
 import { MAX_DELETE, type ProductPage, type ProductQuery, type ProductRow } from "@/lib/products-api";
 import { Panel } from "../../panel";
+import { Bone } from "../../skeleton";
+import { useSkeleton } from "../../use-skeleton";
 import { Checkbox, LINE_BUTTON, YELLOW_BUTTON } from "../fields";
 import { Select } from "../select";
+import { ProductListSkeleton } from "../skeletons";
 import { useToast } from "../toast";
 import { CategoryOptions } from "./category-options";
 import { DeleteProducts } from "./delete-products";
@@ -20,6 +23,7 @@ type Props = { categories: Category[]; startQuery: ProductQuery; startPage: Prod
 export function ProductManager({ categories, startQuery, startPage }: Props) {
   const [query, setQuery] = useState(startQuery);
   const { result, waiting, failed, reload } = useProducts(query, startPage);
+  const loading = useSkeleton(waiting);
   // By id, and kept while searching or changing page, so products from several searches can go together.
   const [selected, setSelected] = useState<ReadonlyMap<string, string>>(new Map());
   const [removal, setRemoval] = useState({ open: false, key: 0 });
@@ -106,7 +110,7 @@ export function ProductManager({ categories, startQuery, startPage }: Props) {
           selected.size ? "border-brand bg-brand text-ink" : "border-night-line bg-night-side text-dust",
         )}
       >
-        {products.length > 0 && (
+        {products.length > 0 && !loading && (
           <label className="-m-3 flex cursor-pointer p-3">
             <Checkbox
               aria-label="Select all products on this page"
@@ -120,7 +124,9 @@ export function ProductManager({ categories, startQuery, startPage }: Props) {
         <p role="status" className={clsx("mr-auto text-[15px]", selected.size > 0 && "font-semibold")}>
           {selected.size
             ? `${selected.size} selected${selected.size > selectedHere ? `, ${selected.size - selectedHere} not on this page` : ""}`
-            : `${total.toLocaleString("en-US")} ${total === 1 ? "product" : "products"}`}
+            : loading
+              ? <Bone className="h-4 w-24" />
+              : `${total.toLocaleString("en-US")} ${total === 1 ? "product" : "products"}`}
         </p>
         {selected.size > 0 && (
           <>
@@ -146,8 +152,13 @@ export function ProductManager({ categories, startQuery, startPage }: Props) {
         )}
       </div>
 
-      {products.length ? (
-        <div aria-busy={waiting} className={clsx("transition-opacity duration-150", waiting && "opacity-50")}>
+      {loading ? (
+        <div className="mt-4">
+          {/* As many cards as before, so the page keeps its height. */}
+          <ProductListSkeleton count={Math.min(products.length || 5, 15)} />
+        </div>
+      ) : products.length ? (
+        <div className="mt-4">
           <ProductList products={products} categoryNames={categoryNames} selected={selected} onSelect={select} />
         </div>
       ) : (

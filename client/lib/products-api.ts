@@ -1,4 +1,5 @@
 import { api } from "./api";
+import { refreshStore } from "./refresh-store";
 
 export type ProductColor = { name: string; hex: string };
 
@@ -37,7 +38,7 @@ export type ProductInput = {
 
 export type Product = ProductInput & { id: string };
 
-/** One row of the dashboard list. */
+/** One card of the dashboard list. */
 export type ProductRow = {
   id: string;
   name: string;
@@ -47,6 +48,8 @@ export type ProductRow = {
   priceFrom: number;
   priceTo: number;
   stock: number | null;
+  sizes: string[];
+  colors: ProductColor[];
   visible: boolean;
   featured: boolean;
 };
@@ -70,10 +73,21 @@ export function productParams({ search, category, page }: ProductQuery): string 
 
 export const productsApi = {
   list: async (params: string, signal: AbortSignal) => (await api.get<ProductPage>(`${PATH}?${params}`, { signal })).data,
-  create: async (input: ProductInput) => (await api.post<{ product: Product }>(PATH, input)).data.product,
-  update: async (id: string, input: ProductInput) =>
-    (await api.put<{ product: Product }>(`${PATH}/${id}`, input)).data.product,
-  remove: async (ids: string[]) => (await api.post<{ deleted: number }>(`${PATH}/delete`, { ids })).data.deleted,
+  create: async (input: ProductInput) => {
+    const { product } = (await api.post<{ product: Product }>(PATH, input)).data;
+    await refreshStore();
+    return product;
+  },
+  update: async (id: string, input: ProductInput) => {
+    const { product } = (await api.put<{ product: Product }>(`${PATH}/${id}`, input)).data;
+    await refreshStore();
+    return product;
+  },
+  remove: async (ids: string[]) => {
+    const { deleted } = (await api.post<{ deleted: number }>(`${PATH}/delete`, { ids })).data;
+    await refreshStore();
+    return deleted;
+  },
   /** Returns the photo's address. */
   uploadPhoto: async (photo: Blob) => {
     const form = new FormData();

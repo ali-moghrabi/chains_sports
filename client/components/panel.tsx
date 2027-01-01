@@ -4,7 +4,7 @@ import clsx from "clsx";
 import { X } from "lucide-react";
 import { useEffect, useRef } from "react";
 
-/** A native modal dialog that slides in from one side of the screen, or rises in the center. */
+/** A native modal dialog that slides in from one side of the screen, or rises in the center or over the whole screen. */
 export function Panel({
   open,
   onClose,
@@ -16,7 +16,7 @@ export function Panel({
 }: {
   open: boolean;
   onClose: () => void;
-  side: "top" | "right" | "left" | "center";
+  side: "top" | "right" | "left" | "center" | "full";
   title: string;
   /** The admin dashboard's colors. */
   dark?: boolean;

@@ -118,6 +118,12 @@ button {
   width: min(28rem, calc(100% - 2.5rem));
   height: fit-content;
 }
+.panel-full {
+  --from: 0 1.5rem;
+  inset: 0;
+  width: 100%;
+  height: 100dvh;
+}
 
 /*
  * Dashboard dropdown (components/admin/select.tsx). Browsers that can't style the
@@ -292,6 +298,51 @@ button {
   animation-play-state: paused;
 }
 
+/*
+ * Skeletons (components/skeleton.tsx). One band in the page's own color passes over the whole
+ * skeleton: it can't be seen on the page, only on the shapes, and costs one moving layer
+ * instead of one for every shape.
+ */
+@keyframes skeleton-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes skeleton-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
+}
+.skeleton {
+  --band: color-mix(in srgb, var(--color-chalk) 75%, transparent);
+  position: relative;
+  overflow: hidden;
+  animation: skeleton-in 0.15s;
+
+  .bg-ink &,
+  .scheme-dark & {
+    --band: color-mix(in srgb, var(--color-night) 65%, transparent);
+  }
+  &.absolute {
+    position: absolute;
+  }
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(100deg, transparent 25%, var(--band) 50%, transparent 75%);
+    transform: translateX(-100%);
+  }
+  @media (prefers-reduced-motion: no-preference) {
+    &::after {
+      animation: skeleton-sweep 1.5s ease-in-out infinite;
+    }
+  }
+}
+
 /* Slow push-in on the active hero photo */
 @media (prefers-reduced-motion: no-preference) {
   .hero-photo {
@@ -363,5 +414,51 @@ button {
   }
   &:focus-visible {
     outline-color: var(--color-ink);
+  }
+}
+
+/*
+ * Product cards: the second photo appears in small squares, like the buttons do.
+ * pixel-mask.svg holds 10 pictures side by side, each with more squares than the one before.
+ */
+.pixel-reveal {
+  mask: url("/pixel-mask.svg") 0 0 / 1000% 100% no-repeat;
+  transition: mask-position 0.35s steps(9);
+
+  &[data-on="true"] {
+    mask-position: 100% 0;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    transition: none;
+  }
+}
+
+/* A sold-out size or color is crossed out */
+.sold-out {
+  background-image: linear-gradient(
+    to top right,
+    transparent calc(50% - 0.75px),
+    #8d8c84 calc(50% - 0.75px) calc(50% + 0.75px),
+    transparent calc(50% + 0.75px)
+  );
+}
+
+/* The card's photo grows into the product page's photo, under the navbar */
+.site-header {
+  view-transition-name: site-header;
+}
+::view-transition-group(site-header) {
+  z-index: 1;
+  animation: none;
+}
+::view-transition-group(.product-photo) {
+  animation-duration: 0.45s;
+  animation-timing-function: var(--ease-out-strong);
+}
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
   }
 }

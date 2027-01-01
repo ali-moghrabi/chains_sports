@@ -19,7 +19,7 @@ import {
   Min,
   ValidateNested,
 } from 'class-validator';
-import { PHOTO_NAME } from '../../photos/photos.service.js';
+import { PHOTO_URL } from '../../photos/photos.service.js';
 import { APPARATUS, AUDIENCES, LEVELS, SOLD_AS } from '../schemas/product.schema.js';
 
 const tidy = (value: unknown): unknown => (typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : value);
@@ -120,7 +120,7 @@ export class SaveProductDto {
   @IsArray()
   @ArrayMaxSize(8, { message: 'A product can have up to 8 photos' })
   @ArrayUnique()
-  @Matches(PHOTO_NAME, { each: true, message: 'Add the photos again' })
+  @Matches(PHOTO_URL, { each: true, message: 'Add the photos again' })
   photos: string[];
 
   @IsArray()
@@ -210,6 +210,21 @@ export class ListProductsDto {
   /** A main category also finds the products in its subcategories. */
   @IsOptional()
   @IsMongoId()
+  category?: string;
+
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(10_000)
+  page: number = 1;
+}
+
+export class ListStoreProductsDto {
+  /** The category's part of its web address. A main category also shows its subcategories. */
+  @IsOptional()
+  @IsString()
+  @MaxLength(140)
   category?: string;
 
   @IsOptional()

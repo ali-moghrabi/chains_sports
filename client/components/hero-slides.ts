@@ -12,18 +12,18 @@ export const HERO_SLIDES: HeroSlide[] = [
     image: "/hero/1.jpg",
     focus: { phone: "48% 50%", wide: "50% 35%" },
     title: "Built for the rings",
-    cta: { label: "Shop now", href: "#next" },
+    cta: { label: "Shop now", href: "/shop" },
   },
   {
     image: "/hero/2.jpg",
     focus: { phone: "82% 50%", wide: "50% 45%" },
     title: "Own every hold",
-    cta: { label: "See what's new", href: "#next" },
+    cta: { label: "See what's new", href: "/shop" },
   },
   {
     image: "/hero/3.jpg",
     focus: { phone: "86% 50%", wide: "50% 30%" },
     title: "Train like it counts",
-    cta: { label: "Shop all gear", href: "#next" },
+    cta: { label: "Shop all gear", href: "/shop" },
   },
 ];

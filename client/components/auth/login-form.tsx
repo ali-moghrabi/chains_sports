@@ -4,6 +4,7 @@ import Link from "next/link";
 import { authApi } from "@/lib/auth-api";
 import { AuthForm, PasswordField, TextField } from "./form-parts";
 import { emailRule, useAuthForm } from "./use-auth-form";
+import { useNextQuery } from "./use-next-query";
 
 const RULES = {
   email: emailRule,
@@ -11,6 +12,7 @@ const RULES = {
 };
 
 export function LoginForm() {
+  const nextQuery = useNextQuery();
   const state = useAuthForm(RULES, (data) =>
     authApi.login({
       email: String(data.get("email")),
@@ -27,7 +29,7 @@ export function LoginForm() {
       footer={
         <>
           New to Chains Sports?{" "}
-          <Link href="/signup" className="auth-link">
+          <Link href={`/signup${nextQuery}`} className="auth-link">
             Create an account
           </Link>
         </>

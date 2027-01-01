@@ -95,3 +95,23 @@ export function Chips({
     </fieldset>
   );
 }
+
+/** A titled box of a form. */
+export function Card({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="border border-night-line bg-night-side p-5 md:p-6">
+      <h2 className="text-lg font-bold">{title}</h2>
+      <div className="mt-5 grid grid-cols-[minmax(0,1fr)] gap-6">{children}</div>
+    </section>
+  );
+}
+
+/** What is wrong with the field `id`, if anything. */
+export function Problem({ id, errors }: { id: string; errors: Record<string, string | undefined> }) {
+  if (!errors[id]) return null;
+  return (
+    <p id={`${id}-error`} className="mt-2 text-[15px] font-medium text-flare">
+      {errors[id]}
+    </p>
+  );
+}

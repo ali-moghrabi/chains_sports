@@ -15,5 +15,6 @@ import { Category, CategorySchema } from './schemas/category.schema.js';
   ],
   controllers: [CategoriesController, AdminCategoriesController],
   providers: [CategoriesService],
+  exports: [CategoriesService],
 })
 export class CategoriesModule {}
